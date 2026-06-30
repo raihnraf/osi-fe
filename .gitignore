@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.DS_Store
+.env.local
+playwright-report/
+test-results/
+requirement.md
+readme_be.md
+EXAMPLE.md
