@@ -75,14 +75,14 @@ export const router = createRouter({
 router.beforeEach((to) => {
   const { state } = useAuth()
 
-  if (to.meta.requiresAuth && !state.token) {
+  if (to.meta.requiresAuth && state.isReady && !state.user) {
     return {
       name: 'login',
       query: { redirect: to.fullPath },
     }
   }
 
-  if (to.meta.guestOnly && state.token && state.user) {
+  if (to.meta.guestOnly && state.isReady && state.user) {
     return { name: 'employees' }
   }
 

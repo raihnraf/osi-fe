@@ -28,7 +28,9 @@ async function handleLogout() {
     <header class="app-header">
       <div>
         <p class="eyebrow">Authenticated Session</p>
-        <h1>Employee Management</h1>
+        <RouterLink :to="{ name: 'employees' }" class="logo-link">
+          <h1>Employee Management</h1>
+        </RouterLink>
         <p class="page-header__copy">
           Signed in as <strong>{{ state.user?.name || state.user?.email }}</strong>
         </p>

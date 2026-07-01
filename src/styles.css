@@ -387,6 +387,18 @@ button:disabled {
   color: #fff;
 }
 
+.logo-link {
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  transition: opacity 120ms ease;
+}
+
+.logo-link:hover {
+  opacity: 0.75;
+}
+
 .eyebrow {
   margin: 0 0 10px;
   color: #4263eb;

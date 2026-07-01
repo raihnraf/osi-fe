@@ -1,10 +1,11 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
-import { useAuth } from '../lib/auth'
-import { createDepartment, fetchDepartment, updateDepartment } from '../lib/employees'
-import { setFlash } from '../lib/flash'
-import { useAsync } from '../lib/useAsync'
+import { useAuth } from '@/lib/auth'
+import { createDepartment, fetchDepartment, updateDepartment } from '@/lib/employees'
+import { setFlash } from '@/lib/flash'
+import { useAsync } from '@/lib/useAsync'
+import { departmentSchema, validateSchema } from '@/lib/validation'
 
 const route = useRoute()
 const router = useRouter()
@@ -59,23 +60,9 @@ async function loadDepartment() {
   }
 }
 
-function validateForm() {
-  const errors = {}
-
-  if (!form.value.code?.trim()) {
-    errors.code = ['Department code is required.']
-  }
-
-  if (!form.value.name?.trim()) {
-    errors.name = ['Department name is required.']
-  }
-
-  return errors
-}
-
 async function handleSubmit() {
-  const errors = validateForm()
-  if (Object.keys(errors).length > 0) {
+  const errors = validateSchema(departmentSchema, form.value)
+  if (errors) {
     submitTask.fieldErrors.value = errors
     submitTask.error.value = 'Please correct the validation errors.'
     return

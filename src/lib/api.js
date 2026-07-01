@@ -9,12 +9,20 @@ export async function apiRequest(path, options = {}) {
     body,
     headers = {},
     responseType = 'json',
+    skipUnauthorizedHandler = false,
   } = options
 
   const requestHeaders = new Headers(headers)
+  const requestMethod = method.toUpperCase()
 
   if (token) {
     requestHeaders.set('Authorization', `Bearer ${token}`)
+  }
+
+  const csrfToken = readCookie('XSRF-TOKEN')
+
+  if (csrfToken && !requestHeaders.has('X-XSRF-TOKEN') && !['GET', 'HEAD', 'OPTIONS'].includes(requestMethod)) {
+    requestHeaders.set('X-XSRF-TOKEN', decodeURIComponent(csrfToken))
   }
 
   if (body !== undefined && !(body instanceof FormData)) {
@@ -27,13 +35,14 @@ export async function apiRequest(path, options = {}) {
   }
 
   const response = await fetch(`${API_BASE_URL}${path}`, {
-    method,
+    method: requestMethod,
     headers: requestHeaders,
     body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
+    credentials: 'include',
   })
 
   if (!response.ok) {
-    if (response.status === 401 && unauthorizedHandler) {
+    if (response.status === 401 && unauthorizedHandler && !skipUnauthorizedHandler) {
       unauthorizedHandler()
     }
     throw await createApiError(response)
@@ -58,6 +67,12 @@ let unauthorizedHandler = null
 
 export function onUnauthorized(handler) {
   unauthorizedHandler = handler
+}
+
+export async function ensureCsrfCookie() {
+  return apiRequest('/sanctum/csrf-cookie', {
+    skipUnauthorizedHandler: true,
+  })
 }
 
 async function createApiError(response) {
@@ -106,3 +121,11 @@ export function extractDownloadFileName(contentDisposition) {
   return match ? decodeURIComponent(match[1].replace(/"/g, '').trim()) : 'employees.csv'
 }
 
+function readCookie(name) {
+  const cookieValue = document.cookie
+    .split(';')
+    .map((cookie) => cookie.trim())
+    .find((cookie) => cookie.startsWith(`${name}=`))
+
+  return cookieValue ? cookieValue.slice(name.length + 1) : ''
+}

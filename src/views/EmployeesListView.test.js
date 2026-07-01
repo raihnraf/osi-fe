@@ -238,6 +238,56 @@ describe('EmployeesListView', () => {
     expect(deleteEmployee).toHaveBeenCalledWith('token', 'emp-1')
     expect(wrapper.text()).toContain('No employees found')
   })
+
+  it('downloads the exported csv file', async () => {
+    fetchEmployees.mockResolvedValue({
+      data: [],
+      meta: { current_page: 1, from: 0, to: 0, total: 0, last_page: 1 },
+    })
+    exportEmployees.mockResolvedValue({
+      blob: new Blob(['employee_code\nEMP-1'], { type: 'text/csv' }),
+      fileName: 'team.csv',
+    })
+
+    const originalCreateElement = document.createElement.bind(document)
+    const anchor = originalCreateElement('a')
+    const clickSpy = vi.spyOn(anchor, 'click').mockImplementation(() => {})
+    const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation((tagName, options) => {
+      if (tagName === 'a') {
+        return anchor
+      }
+
+      return originalCreateElement(tagName, options)
+    })
+
+    const createObjectURL = vi.fn(() => 'blob:employees')
+    const revokeObjectURL = vi.fn()
+
+    window.URL.createObjectURL = createObjectURL
+    window.URL.revokeObjectURL = revokeObjectURL
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.find('.button--success').trigger('click')
+    await flushPromises()
+
+    expect(exportEmployees).toHaveBeenCalledWith('token', {
+      search: '',
+      departmentId: '',
+      isActive: '',
+      perPage: 10,
+      sort: 'created_at',
+      direction: 'desc',
+    })
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(anchor.download).toBe('team.csv')
+    expect(clickSpy).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:employees')
+
+    createElementSpy.mockRestore()
+    clickSpy.mockRestore()
+  })
 })
 
 function mountView() {

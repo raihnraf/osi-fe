@@ -1,34 +1,35 @@
 # Employee Management System — Frontend
 
-A premium, highly accessible Vue 3 client dashboard designed for the Laravel Employee Management API. Built using Vite, Vue Router, and pure CSS for maximum responsiveness and custom glassmorphism styles (no Tailwind dependency).
+Vue 3 frontend for the Laravel Employee Management API. Built with Vite, Vue Router, and custom CSS.
 
 ---
 
-## 🚀 Key Features Implemented
+## Features Implemented
 
-### 🔑 Authentication (Laravel Sanctum Integration)
-- **Token-based Session Lifecycle**: Reactive login tracking (`state.token`, `state.user`) managed in `auth.js` and stored securely in `LocalStorage`.
-- **Global Header Injection**: Automatically attaches the Bearer token to all outgoing fetch requests.
-- **Centralized 401 Interceptor**: Global interceptor that resets session states, clears local directory caches, and redirects the user to the login screen with query routing fallback (e.g. `/login?redirect=/employees`).
+### Authentication (Laravel Sanctum Integration)
+- Supports cookie-based Sanctum SPA sessions and Bearer-token login responses.
+- Calls `/sanctum/csrf-cookie` before sign-in when the backend exposes the standard Sanctum endpoint.
+- Includes `credentials: 'include'` on requests and forwards the `XSRF-TOKEN` cookie as `X-XSRF-TOKEN` for state-changing requests.
+- Centralized `401` handling resets auth state, clears cached department data, and redirects back to `/login`.
 
-### 👥 Employee Management
+### Employee Management
 - **Search & Filters**: Live searching by text query, filtering by department, and filtering by active status.
 - **Pagination**: Fully responsive pagination controls with customizable page sizes (10, 25, 50 limits).
 - **Multi-Column Sorting**: Allows ordering records by `created_at`, `employee_code`, `first_name`, and `email` in ascending or descending directions.
 - **State Synchronization via URL**: All filter states, search parameters, and pages sync reactively with Vue Router query strings, allowing copy-pasteable URLs.
 - **CSV Data Export**: Direct streaming download with dynamic filename extraction from response headers.
 
-### 🏢 Department Master Data (3NF Integration)
+### Department Master Data
 - **Master Directory**: High-fidelity listing of departments displaying code and name components.
 - **CRUD Operations**: Support for creating new departments, updating details, and deletion.
 - **Optimized caching**: Pre-fetches and maintains a local cache (`knownDepartments`) that invalidates automatically when departments are mutated, avoiding redundant API requests.
 
-### 🛡️ Form Validation & Safety Guardrails
+### Form Validation & Safety Guardrails
 - **Pre-Flight Validation**: Client-side validation runs instantly on form submission, checking field constraints and email patterns to prevent unnecessary network requests.
 - **API Error Normalization**: Gracefully intercepts `422 Unprocessable Entity` responses and maps error payloads into inline, field-specific UI alerts.
 - **Race-Condition Safety**: Employs an incrementing request ID tracker in all async queries to guarantee that stale out-of-order network responses never overwrite newer filtered pages.
 
-### ♿ Accessibility (A11y) & UX Polish
+### Accessibility (A11y) & UX Polish
 - **Semantic Structure**: Built using pure HTML5 landmark tags (`<main>`, `<header>`, `<nav>`, `<section>`).
 - **Screen Reader Friendly**: Utilizes `aria-busy` states, `aria-live` announcements, and `aria-invalid` field tags.
 - **Focus Management**: Clean focus outline rings, skip-to-content anchors, and skeleton-screen loading states.
@@ -36,7 +37,7 @@ A premium, highly accessible Vue 3 client dashboard designed for the Laravel Emp
 
 ---
 
-## 🛠️ Tech Stack & Patterns
+## Tech Stack & Patterns
 
 - **Core**: Vue 3 (Composition API, `<script setup>`, reactive ref models)
 - **Tooling & Dev Server**: Vite + Vitest
@@ -46,7 +47,7 @@ A premium, highly accessible Vue 3 client dashboard designed for the Laravel Emp
 
 ---
 
-## 📦 Directory Structure
+## Directory Structure
 
 ```text
 src/
@@ -64,7 +65,7 @@ src/
 
 ---
 
-## 🚀 Setup & Execution
+## Setup & Execution
 
 ### Prerequisites
 - Node.js 18+
@@ -84,6 +85,8 @@ Inside `.env.local`, specify your running Laravel API endpoint:
 ```env
 VITE_API_BASE_URL=http://127.0.0.1:8000
 ```
+
+If you use Sanctum cookie sessions across subdomains, the backend also needs the usual Sanctum/CORS configuration such as stateful domains and credentialed requests.
 
 ### 3. Running Development Server
 ```bash
@@ -106,3 +109,5 @@ Make sure the backend is running and seeded.
 ```bash
 npm run test:e2e
 ```
+
+The E2E test covers login, filtering, CSV export, view/edit flow, and deletion against a live backend.

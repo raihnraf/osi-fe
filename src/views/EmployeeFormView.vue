@@ -1,8 +1,8 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import EmployeeForm from '../components/EmployeeForm.vue'
-import { useAuth } from '../lib/auth'
+import EmployeeForm from '@/components/EmployeeForm.vue'
+import { useAuth } from '@/lib/auth'
 import {
   createEmployee,
   createEmptyEmployeeForm,
@@ -12,9 +12,10 @@ import {
   hydrateKnownDepartments,
   toEmployeePayload,
   updateEmployee,
-} from '../lib/employees'
-import { setFlash } from '../lib/flash'
-import { useAsync } from '../lib/useAsync'
+} from '@/lib/employees'
+import { setFlash } from '@/lib/flash'
+import { useAsync } from '@/lib/useAsync'
+import { employeeSchema, validateSchema } from '@/lib/validation'
 
 const route = useRoute()
 const router = useRouter()
@@ -67,46 +68,9 @@ async function loadFormContext() {
   }
 }
 
-function validateForm() {
-  const errors = {}
-
-  if (!form.value.employee_code?.trim()) {
-    errors.employee_code = ['Employee code is required.']
-  }
-
-  if (!form.value.first_name?.trim()) {
-    errors.first_name = ['First name is required.']
-  }
-
-  if (!form.value.last_name?.trim()) {
-    errors.last_name = ['Last name is required.']
-  }
-
-  const email = form.value.email?.trim()
-  if (!email) {
-    errors.email = ['Email address is required.']
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    errors.email = ['Email format is invalid.']
-  }
-
-  if (!form.value.phone?.trim()) {
-    errors.phone = ['Phone number is required.']
-  }
-
-  if (!form.value.department_id) {
-    errors.department_id = ['Department selection is required.']
-  }
-
-  if (!form.value.position?.trim()) {
-    errors.position = ['Position is required.']
-  }
-
-  return errors
-}
-
 async function handleSubmit() {
-  const errors = validateForm()
-  if (Object.keys(errors).length > 0) {
+  const errors = validateSchema(employeeSchema, form.value)
+  if (errors) {
     submitTask.fieldErrors.value = errors
     submitTask.error.value = 'Please correct the validation errors.'
     return

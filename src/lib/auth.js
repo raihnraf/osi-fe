@@ -1,5 +1,5 @@
 import { computed, reactive } from 'vue'
-import { apiRequest, onUnauthorized } from './api'
+import { apiRequest, ensureCsrfCookie, onUnauthorized } from './api'
 import { clearStoredToken, getStoredToken, storeToken } from './auth-storage'
 import { clearKnownDepartments } from './employees'
 
@@ -16,13 +16,13 @@ let bootstrapPromise = null
 export function useAuth() {
   return {
     state,
-    isAuthenticated: computed(() => Boolean(state.token && state.user)),
+    isAuthenticated: computed(() => Boolean(state.user)),
   }
 }
 
 export async function initializeAuth() {
   if (state.isReady) {
-    return Boolean(state.token && state.user)
+    return Boolean(state.user)
   }
 
   if (bootstrapPromise) {
@@ -30,16 +30,22 @@ export async function initializeAuth() {
   }
 
   bootstrapPromise = (async () => {
-    if (!state.token) {
-      state.isReady = true
-      return false
-    }
-
     try {
-      const response = await apiRequest('/api/me', { token: state.token })
-      state.user = extractUser(response)
-      return true
-    } catch {
+      state.user = await fetchCurrentUser({ silent: true })
+      return Boolean(state.user)
+    } catch (error) {
+      if (state.token && error?.status === 401) {
+        clearStoredToken()
+        state.token = ''
+
+        try {
+          state.user = await fetchCurrentUser({ silent: true })
+          return Boolean(state.user)
+        } catch {
+          // Fall through to local reset when neither token nor cookie session is valid.
+        }
+      }
+
       resetSession()
       return false
     } finally {
@@ -56,21 +62,38 @@ export async function login(credentials) {
   state.authError = ''
 
   try {
+    try {
+      await ensureCsrfCookie()
+    } catch (error) {
+      if (error?.status !== 404) {
+        throw error
+      }
+    }
+
     const response = await apiRequest('/api/login', {
       method: 'POST',
       body: credentials,
+      skipUnauthorizedHandler: true,
     })
 
     const payload = response?.data || response
 
-    if (!payload?.token || !payload?.user) {
-      throw new Error('Login response is missing token or user data.')
+    if (payload?.token) {
+      state.token = payload.token
+      storeToken(payload.token)
+    } else {
+      state.token = ''
+      clearStoredToken()
     }
 
-    state.token = payload.token
-    state.user = payload.user
-    storeToken(payload.token)
-    return payload.user
+    const authenticatedUser = extractUser(payload) || await fetchCurrentUser({ silent: true })
+
+    if (!authenticatedUser) {
+      throw new Error('Login response is missing authenticated user data.')
+    }
+
+    state.user = authenticatedUser
+    return authenticatedUser
   } catch (error) {
     state.authError = error?.message || 'Unable to sign in.'
     throw error
@@ -81,9 +104,10 @@ export async function login(credentials) {
 
 export async function logout() {
   const activeToken = state.token
+  const hadActiveSession = Boolean(activeToken || state.user)
   resetSession()
 
-  if (!activeToken) {
+  if (!hadActiveSession) {
     return
   }
 
@@ -91,6 +115,7 @@ export async function logout() {
     await apiRequest('/api/logout', {
       method: 'POST',
       token: activeToken,
+      skipUnauthorizedHandler: true,
     })
   } catch {
     // Local logout is enough even if the API is already unavailable.
@@ -107,7 +132,32 @@ export function expireSession(message = 'Your session expired. Please sign in ag
 }
 
 function extractUser(response) {
-  return response?.data || response?.user || response
+  if (!response || typeof response !== 'object') {
+    return null
+  }
+
+  if (response.user && typeof response.user === 'object') {
+    return response.user
+  }
+
+  if (response.data && typeof response.data === 'object' && !('token' in response.data)) {
+    return response.data
+  }
+
+  if ('id' in response || 'email' in response || 'name' in response) {
+    return response
+  }
+
+  return null
+}
+
+async function fetchCurrentUser({ silent = false } = {}) {
+  const response = await apiRequest('/api/me', {
+    token: state.token,
+    skipUnauthorizedHandler: silent,
+  })
+
+  return extractUser(response)
 }
 
 function resetSession() {

@@ -95,6 +95,12 @@ test('filters, updates, and deletes a real backend employee from the browser', a
     await expect(page.getByLabel('Search')).toHaveValue(employeeCode)
     await expect(page.locator('tbody tr', { hasText: employeeCode })).toContainText(email)
 
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Export CSV' }).click()
+    const download = await downloadPromise
+
+    expect(download.suggestedFilename()).toMatch(/\.csv$/)
+
     await employeeRow.getByRole('link', { name: new RegExp(`View ${firstName}`) }).click()
 
     await expect(page.getByRole('heading', { name: `${firstName} ${lastName}` })).toBeVisible()
